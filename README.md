@@ -23,11 +23,19 @@ npm run dev
 
 Vite runs on `http://localhost:5173` by default.
 
-In development, the app uses `/api` as the base path. If I want to point directly to a backend, I can set `VITE_API_BASE_URL`.
+The app uses `/api` as its base path. Vite proxies it to the API configured in `vite.config.js`. To run against a local backend, change that proxy target to `http://localhost:7030`.
 
-```sh
-VITE_API_BASE_URL=http://127.0.0.1:7030/api npm run dev
-```
+Keep `VITE_API_BASE_URL=/api` for production and route `/api/*` to the backend on the same HTTPS origin. Persistent login uses a SameSite cookie; a direct API on a different site can be blocked by browser third-party-cookie policies. The backend README covers cross-site configuration when it is necessary.
+
+## Login sessions
+
+Access tokens stay in memory and renew automatically before expiry or once after a `401`. An HttpOnly cookie restores the account after reloading or reopening the browser. The default session lasts 30 days between visits, with a fresh login required after 90 days. No password or refresh credential is stored in browser storage.
+
+The app restores the session before resolving protected routes and checks it again when returning to the tab or reconnecting. Temporary network/server failures retain the cached account for recovery. Logout clears the visible account immediately and revokes the backend session; if offline, a local signed-out marker prevents automatic restoration and revocation is retried on reconnect. Password changes replace this browser's session and invalidate other sessions.
+
+Parallel requests share a renewal. Web Locks serialize cookie changes across tabs, with a recoverable conflict retry for browsers without them. Account changes cancel pending writes rather than replaying them under another account. Booking on another customer's behalf requests an access-only token and keeps the operator's session.
+
+Deploy the backend's refresh/logout endpoints before this frontend. Old stored JWTs remain usable until their original expiry; users then log in once to start a persistent session. New access tokens are never written to localStorage.
 
 ## Scripts
 
@@ -36,13 +44,14 @@ npm run dev
 npm run build
 npm run preview
 npm run lint
+npm test
 ```
 
 - `npm run dev` starts the development server
 - `npm run build` creates a production build
 - `npm run preview` previews the build locally
 - `npm run lint` checks the code with ESLint
-- `npm test` checks product search, serving dates, and the order-sheet data
+- `npm test` checks session renewal/logout/reconnection, product search, serving dates, and the order-sheet data
 
 The Ungdomsøen booking editor supports typed product searches, new serving rows at
 the top, and date/time pickers with a separate calendar button. Its order preview

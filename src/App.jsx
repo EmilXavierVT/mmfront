@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import './App.css';
-import { getStoredUser, logout, setStoredUser } from './api/client.js';
+import { getStoredUser, logout, restoreSession, setStoredUser, subscribeToAuthChanges } from './api/client.js';
 import { productApi } from './api/products.js';
 import { AuthModal } from './components/Auth/AuthModal.jsx';
 import { Employee } from './components/Employee/Employee.jsx';
@@ -302,6 +302,7 @@ export default function App() {
   const [authInitialEmail, setAuthInitialEmail] = useState('');
   const [authInitialMode, setAuthInitialMode] = useState('login');
   const [user, setUser] = useState(() => getStoredUser());
+  const [authReady, setAuthReady] = useState(false);
   const toastTimeoutRef = useRef(null);
   const scrollTimeoutRef = useRef(null);
   const cateringProducts = useMemo(
@@ -323,6 +324,30 @@ export default function App() {
   const canUseYouthIsland = isAdmin || hasUserRole(user, 'YOUTH_ISLAND');
   const accountPage = hasUserRole(user, 'YOUTH_ISLAND') ? 'profile' : getUserHomePage(user);
   const isYouthIslandRoute = active === 'youthIsland';
+
+  useEffect(() => {
+    let active = true;
+    const unsubscribe = subscribeToAuthChanges(setUser);
+    const checkSession = () => restoreSession().catch(() => {
+      // Keep the cached account during temporary connectivity failures; the next request can retry.
+    });
+    checkSession().finally(() => {
+      if (active) setAuthReady(true);
+    });
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') checkSession();
+    };
+    window.addEventListener('focus', checkSession);
+    window.addEventListener('online', checkSession);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      active = false;
+      unsubscribe();
+      window.removeEventListener('focus', checkSession);
+      window.removeEventListener('online', checkSession);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
 
   const loadProducts = useCallback(async () => {
     setProductsLoading(true);
@@ -413,7 +438,7 @@ export default function App() {
   };
 
   const handleLogout = () => {
-    logout();
+    void logout();
     setUser(null);
     navigateTo('home');
     showToast('Logged out');
@@ -447,6 +472,10 @@ export default function App() {
       scrollTimeoutRef.current = null;
     }, 0);
   };
+
+  if (!authReady && ['admin', 'profile', 'employee', 'cleaningManager', 'youthIsland'].includes(active)) {
+    return <main className="page" role="status">Checking your login…</main>;
+  }
 
   return (
     <>

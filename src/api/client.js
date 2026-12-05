@@ -1,8 +1,53 @@
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
+export const API_BASE_URL = import.meta.env?.VITE_API_BASE_URL || '/api';
 
 const TOKEN_STORAGE_KEY = 'mm_api_token';
 const USER_STORAGE_KEY = 'mm_api_user';
 const LOGIN_PATHS = ['/auth/login/', '/auth/login'];
+const SIGNED_OUT_STORAGE_KEY = 'mm_session_signed_out';
+const AUTH_SESSION_EVENT = 'mm-auth-session-changed';
+let accessToken = null;
+let refreshPromise = null;
+let sessionGeneration = 0;
+
+function withSessionLock(action) {
+  return globalThis.navigator?.locks?.request
+    ? navigator.locks.request('mm-auth-session', action)
+    : action();
+}
+
+function notifySessionChanged() {
+  window.dispatchEvent(new Event(AUTH_SESSION_EVENT));
+}
+
+export function subscribeToAuthChanges(listener) {
+  let knownUserId = getStoredUser()?.id;
+  const onSessionChanged = () => {
+    const user = getStoredUser();
+    knownUserId = user?.id;
+    listener(user);
+  };
+  const onStorage = (event) => {
+    if (event.key === SIGNED_OUT_STORAGE_KEY || event.key === USER_STORAGE_KEY || event.key === null) {
+      // Profile/role updates from a neighbouring tab do not interrupt a renewal for the same account.
+      if (event.key !== USER_STORAGE_KEY || knownUserId !== getStoredUser()?.id) {
+        sessionGeneration += 1;
+        accessToken = null;
+      }
+      onSessionChanged();
+    }
+  };
+  window.addEventListener(AUTH_SESSION_EVENT, onSessionChanged);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    window.removeEventListener(AUTH_SESSION_EVENT, onSessionChanged);
+    window.removeEventListener('storage', onStorage);
+  };
+}
+
+function tokenIsFresh(token, bufferSeconds = 30) {
+  const claims = decodeJwtPayload(token);
+  return typeof claims?.exp === 'number' && claims.exp * 1000 > Date.now() + bufferSeconds * 1000;
+}
 
 class ApiError extends Error {
   constructor(message, response, data) {
@@ -148,7 +193,7 @@ function buildLoginPayloads(credentials) {
   return preferredKeys.map(key => normalizeCredentials(credentials, key));
 }
 
-function buildUserSession(data, credentials) {
+function buildUserSession(data, credentials = {}) {
   const claims = decodeJwtPayload(extractAuthToken(data));
   const email = credentials.email
     || credentials.username
@@ -212,11 +257,15 @@ function storeAuthSession(data, credentials) {
   const token = extractAuthToken(data);
 
   if (token) {
-    localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    accessToken = token;
   }
+  // Keep the access credential in memory; the HttpOnly cookie restores it after a browser restart.
+  localStorage.removeItem(TOKEN_STORAGE_KEY);
+  localStorage.removeItem(SIGNED_OUT_STORAGE_KEY);
 
   const user = buildUserSession(data, credentials);
   localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+  notifySessionChanged();
 
   return user;
 }
@@ -226,25 +275,26 @@ export function setStoredUser(user) {
 }
 
 export function getStoredUser() {
+  if (localStorage.getItem(SIGNED_OUT_STORAGE_KEY)) return null;
   const raw = localStorage.getItem(USER_STORAGE_KEY);
   if (!raw) return null;
 
   try {
     const storedUser = JSON.parse(raw);
-    const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+    const token = getToken();
     const claims = decodeJwtPayload(token);
     const id = storedUser?.id || storedUser?.userId || pickId(null, claims);
     const tenantId = storedUser?.tenantId
       || storedUser?.tenantDTO?.id
       || storedUser?.tenant?.id
       || pickTenantId(storedUser, claims);
-    const roles = pickRoles(storedUser, claims);
+    const roles = pickRoles(storedUser, null);
     const fallbackRoles = Array.isArray(storedUser?.roles)
       ? dedupeRoles(normalizeRoles(storedUser.roles))
       : storedUser?.role
         ? dedupeRoles(normalizeRoles(storedUser.role))
         : [];
-    const nextRoles = roles.length ? roles : fallbackRoles;
+    const nextRoles = roles.length ? roles : fallbackRoles.length ? fallbackRoles : pickRoles(null, claims);
     const role = getPrimaryRole(nextRoles) || storedUser?.role;
 
     if (!id && !tenantId && !role) return storedUser;
@@ -259,12 +309,112 @@ export function getStoredUser() {
   }
 }
 
-export function logout() {
+function clearAuthSession() {
+  accessToken = null;
   localStorage.removeItem(TOKEN_STORAGE_KEY);
   localStorage.removeItem(USER_STORAGE_KEY);
+  notifySessionChanged();
+}
+
+async function revokeBrowserSession() {
+  return fetchJson('/auth/logout', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'X-MM-Session': '1' },
+  });
+}
+
+function revokeIfSignedOut() {
+  return localStorage.getItem(SIGNED_OUT_STORAGE_KEY) ? revokeBrowserSession() : Promise.resolve();
+}
+
+export async function logout() {
+  sessionGeneration += 1;
+  // This marker also prevents an offline logout from silently restoring the cookie on reopening.
+  localStorage.setItem(SIGNED_OUT_STORAGE_KEY, '1');
+  clearAuthSession();
+  try {
+    await withSessionLock(revokeIfSignedOut);
+  } catch {
+    // Retry server revocation on the next visit/reconnect. Local logout is immediate.
+  }
+}
+
+async function refreshSession(allowLegacyToken = false) {
+  if (localStorage.getItem(SIGNED_OUT_STORAGE_KEY)) return null;
+  if (refreshPromise) return refreshPromise;
+  const generation = sessionGeneration;
+  const legacyToken = allowLegacyToken ? localStorage.getItem(TOKEN_STORAGE_KEY) : null;
+
+  const pending = withSessionLock(async () => {
+    if (generation !== sessionGeneration || localStorage.getItem(SIGNED_OUT_STORAGE_KEY)) return null;
+    try {
+      let data;
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        try {
+          data = await fetchJson('/auth/refresh', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'X-MM-Session': '1' },
+          });
+          break;
+        } catch (error) {
+          if (error.status !== 409 || attempt === 3) throw error;
+          // Fallback for browsers without Web Locks: let the other tab's Set-Cookie arrive.
+          await new Promise(resolve => setTimeout(resolve, 100 * (attempt + 1)));
+        }
+      }
+      if (!extractAuthToken(data)) throw new Error('Session renewal did not include a token.');
+      if (generation !== sessionGeneration || localStorage.getItem(SIGNED_OUT_STORAGE_KEY)) return null;
+      return storeAuthSession(data);
+    } catch (error) {
+      if (generation !== sessionGeneration) return null;
+      if (error.status === 401) {
+        if (legacyToken && tokenIsFresh(legacyToken, 0)) {
+          // Existing logins can finish their original lifetime before one fresh login is needed.
+          accessToken = legacyToken;
+          return getStoredUser();
+        }
+        clearAuthSession();
+      }
+      // Network failures and server errors retain the cached user so reconnect can recover.
+      throw error;
+    }
+  });
+  refreshPromise = pending;
+  try {
+    return await pending;
+  } finally {
+    if (refreshPromise === pending) refreshPromise = null;
+  }
+}
+
+export async function restoreSession() {
+  if (localStorage.getItem(SIGNED_OUT_STORAGE_KEY)) {
+    await withSessionLock(revokeIfSignedOut).catch(() => {});
+    return getStoredUser();
+  }
+  if (tokenIsFresh(accessToken)) return getStoredUser();
+  try {
+    return await refreshSession(true);
+  } catch (error) {
+    if (error.status === 401) return null;
+    throw error;
+  }
 }
 
 async function requestLogin(credentials, persistUser = true, includeSession = false) {
+  if (persistUser) {
+    const generation = ++sessionGeneration;
+    return withSessionLock(() => {
+      if (generation !== sessionGeneration) throw new Error('Sign-in was cancelled. Please try again.');
+      return performLogin(credentials, persistUser, includeSession, generation);
+    });
+  }
+  return performLogin(credentials, persistUser, includeSession);
+}
+
+async function performLogin(credentials, persistUser, includeSession, generation) {
   const loginPayloads = buildLoginPayloads(credentials);
   let nextCredentials = loginPayloads[0];
   let data;
@@ -279,7 +429,9 @@ async function requestLogin(credentials, persistUser = true, includeSession = fa
       try {
         data = await fetchJson(path, {
           method: 'POST',
-          body: JSON.stringify(payload),
+          credentials: persistUser ? 'include' : 'omit',
+          headers: { 'X-MM-Session': '1' },
+          body: JSON.stringify({ ...payload, persistSession: persistUser }),
         });
         nextCredentials = payload;
         break;
@@ -317,7 +469,10 @@ async function requestLogin(credentials, persistUser = true, includeSession = fa
   }
 
   if (persistUser) {
-    localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    if (generation !== sessionGeneration) {
+      await revokeIfSignedOut().catch(() => {});
+      throw new Error('Sign-in was cancelled. Please try again.');
+    }
     return storeAuthSession(data, nextCredentials);
   }
 
@@ -363,32 +518,61 @@ export async function register(credentials) {
 }
 
 export async function changePassword({ currentPassword, newPassword }) {
-  return apiRequest('/auth/change-password', {
-    method: 'PUT',
-    body: JSON.stringify({ currentPassword, newPassword }),
-  }, false);
+  if (!tokenIsFresh(getToken())) await refreshSession();
+  return withSessionLock(async () => {
+    const generation = sessionGeneration;
+    const data = await apiRequest('/auth/change-password', {
+      method: 'PUT',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }, false);
+    if (generation === sessionGeneration && !localStorage.getItem(SIGNED_OUT_STORAGE_KEY)) {
+      storeAuthSession(data);
+    }
+    return data;
+  });
 }
 
 function getToken() {
-  return localStorage.getItem(TOKEN_STORAGE_KEY);
+  return accessToken || localStorage.getItem(TOKEN_STORAGE_KEY);
 }
 
 export async function apiRequest(path, options = {}, retryWithFreshToken = true) {
   const { authToken, headers, ...fetchOptions } = options;
-  const token = authToken || getToken();
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const explicitToken = authToken != null;
+  let token = explicitToken ? authToken : getToken();
+  const originalUserId = getStoredUser()?.id;
+  if (!explicitToken && retryWithFreshToken && (token || getStoredUser()) && !tokenIsFresh(token)) {
+    await refreshSession();
+    token = getToken();
+    if (!token) throw new Error('Your session expired. Please log in again.');
+    if (originalUserId != null && originalUserId !== getStoredUser()?.id) {
+      throw new Error('The signed-in account changed. Please try again.');
+    }
+  }
+  const send = () => fetch(`${API_BASE_URL}${path}`, {
     ...fetchOptions,
+    credentials: explicitToken ? 'omit' : 'include',
     headers: {
       'Content-Type': 'application/json',
       ...headers,
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
   });
+  let response = await send();
 
-  if (response.status === 401 && retryWithFreshToken && token) {
-    localStorage.removeItem(TOKEN_STORAGE_KEY);
-    localStorage.removeItem(USER_STORAGE_KEY);
-    throw new Error('Your session expired. Please log in again.');
+  if (response.status === 401 && retryWithFreshToken && !explicitToken && token) {
+    // Another request may already have renewed the token while this one was in flight.
+    if (token === getToken()) await refreshSession();
+    token = getToken();
+    if (!token) throw new Error('Your session expired. Please log in again.');
+    if (originalUserId != null && originalUserId !== getStoredUser()?.id) {
+      throw new Error('The signed-in account changed. Please try again.');
+    }
+    response = await send();
+    if (response.status === 401) {
+      clearAuthSession();
+      throw new Error('Your session expired. Please log in again.');
+    }
   }
 
   return parseJsonResponse(response);
