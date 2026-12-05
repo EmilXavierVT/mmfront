@@ -8,6 +8,7 @@ import { CleaningSchedulePanel } from './CleaningSchedulePanel.jsx';
 import { CleaningCustomersPanel } from '../Cleaning/CleaningCustomersPanel.jsx';
 import { CalendarSubscriptions } from '../Shared/CalendarSubscriptions.jsx';
 import { Icon } from '../Shared/Icon.jsx';
+import { WorkspaceHeader, WorkspaceNavigation } from '../Shared/WorkspaceNavigation.jsx';
 
 const ACTIVE_WORKLOG_STORAGE_KEY = 'mm_active_worklog_id';
 const CLEANING_CUSTOMER_GROUP_NUMBER = 5;
@@ -689,31 +690,18 @@ export function Employee({ user, onLogout, onUserUpdated }) {
 
   return (
     <main className="profile-page employee-page">
-      <section className="profile-hero">
-        <div>
-          <div className="section-eyebrow">Employee</div>
-          <h1>{isCleaningStaff ? 'Work hours and cleaning.' : 'Work hours.'}</h1>
-          <p>{user?.email}</p>
-        </div>
-        <button className="btn btn-cream" type="button" onClick={onLogout}>
-          Log out <Icon name="logout" size={18} />
-        </button>
-      </section>
+      <WorkspaceHeader title="Your work" user={user} onLogout={onLogout} />
 
-      <div className="employee-tabs" role="tablist" aria-label="Employee sections">
-        {employeeTabs.map(([value, label]) => (
-          <button
-            className={`employee-tab ${activeTab === value ? 'active' : ''}`}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === value}
-            onClick={() => setActiveTab(value)}
-            key={value}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <WorkspaceNavigation
+        items={employeeTabs.map(([id]) => ({
+          id,
+          label: { shift: 'Shift', cleaning: 'Schedule', 'cleaning-customers': 'Customers', history: 'History', account: 'Account' }[id],
+          icon: { shift: 'clock', cleaning: 'calendar', 'cleaning-customers': 'people', history: 'clipboard', account: 'user' }[id],
+        }))}
+        activeSection={activeTab}
+        onSelect={setActiveTab}
+        label="Employee sections"
+      />
 
       {activeTab === 'shift' && (
         <section className="profile-requests employee-worklogs">
@@ -727,9 +715,6 @@ export function Employee({ user, onLogout, onUserUpdated }) {
             </button>
           </div>
 
-          {roles.includes('EMPLOYEE') && (
-            <CalendarSubscriptions title="Shift calendar link" feeds={[["shifts", "My shifts"]]} />
-          )}
 
           {!userId && (
             <div className="profile-empty">We could not find your user id in the login session.</div>
@@ -947,7 +932,8 @@ export function Employee({ user, onLogout, onUserUpdated }) {
           <div className="profile-section-head">
             <div>
               <div className="section-eyebrow">History</div>
-              <h2>Older worklogs</h2>
+              <h2>Work history</h2>
+              <p className="workspace-description">{sortedWorkLogs.length} saved shifts</p>
             </div>
           </div>
 
@@ -1067,34 +1053,22 @@ export function Employee({ user, onLogout, onUserUpdated }) {
           <div className="profile-section-head">
             <div>
               <div className="section-eyebrow">Account</div>
-              <h2>Security settings</h2>
+              <h2>Account info</h2>
             </div>
           </div>
 
           <section className="profile-grid profile-account-grid">
             <AccountDetailsPanel user={user} onUserUpdated={onUserUpdated} />
+            <CalendarSubscriptions feeds={[
+              ...(roles.includes('EMPLOYEE') ? [['shifts', 'My shifts']] : []),
+              ...(isCleaningStaff ? [['my-cleaning', 'My cleaning schedule']] : []),
+            ]} />
             <ChangePasswordPanel />
           </section>
         </section>
       )}
 
-      <section className="profile-grid">
-        <div className="profile-panel">
-          <span>Current status</span>
-          <h2>{activeWorkLog ? 'Currently checked in' : 'Checked out'}</h2>
-          <p>
-            {activeWorkLog
-              ? `Checked in at ${formatDateTime(activeWorkLog.startTime)}`
-              : 'No active shift is running right now.'}
-          </p>
-        </div>
 
-        <div className="profile-panel accent">
-          <span>Worklogs</span>
-          <h2>{sortedWorkLogs.length}</h2>
-          <p>{userId ? `Tracking worklogs for user #${userId}.` : 'Your user id is missing from the session.'}</p>
-        </div>
-      </section>
     </main>
   );
 }

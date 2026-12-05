@@ -37,18 +37,6 @@ export function CustomersPanel({
 }) {
   return (
     <section className="profile-requests admin-users">
-      <section className="profile-grid admin-grid">
-        <div className="profile-panel">
-          <span>Customers</span>
-          <h2>{customers.length}</h2>
-          <p>Live customer records from e-conomic.</p>
-        </div>
-        <div className="profile-panel accent">
-          <span>Source</span>
-          <h2>Live</h2>
-          <p>Customer details are not stored in PostgreSQL.</p>
-        </div>
-      </section>
 
       <div className="profile-section-head">
         <div>
@@ -56,7 +44,7 @@ export function CustomersPanel({
           <h2>Customer overview</h2>
         </div>
         <button className="btn btn-blue" type="button" onClick={onRefresh} disabled={loading}>
-          Refresh <Icon name="arrow" size={18} />
+          Refresh <Icon name="refresh" size={18} />
         </button>
       </div>
 
@@ -64,40 +52,44 @@ export function CustomersPanel({
       {loading && <div className="profile-empty">Loading customers from e-conomic...</div>}
 
       {!loading && !error && customers.length > 0 && (
-        <div className="admin-customer-filters">
+        <div className="workspace-filters">
           <div className="field admin-customer-search">
-            <label>Search customers</label>
+            <label htmlFor="customer-search">Search customers</label>
             <input
+              id="customer-search"
               value={search}
               onChange={event => onSearchChange(event.target.value)}
               placeholder="Name, email, number, city, or CVR"
             />
           </div>
+          <details className="workspace-filter-options">
+            <summary>Filters and sort</summary>
+            <div className="admin-customer-filters">
           <div className="field">
-            <label>Customer group</label>
-            <select value={group} onChange={event => onGroupChange(event.target.value)}>
+            <label htmlFor="customer-customer-group">Customer group</label>
+            <select id="customer-customer-group" value={group} onChange={event => onGroupChange(event.target.value)}>
               <option value="all">All groups</option>
               {groups.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
           </div>
           <div className="field">
-            <label>Country</label>
-            <select value={country} onChange={event => onCountryChange(event.target.value)}>
+            <label htmlFor="customer-country">Country</label>
+            <select id="customer-country" value={country} onChange={event => onCountryChange(event.target.value)}>
               <option value="all">All countries</option>
               {countries.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
           </div>
           <div className="field">
-            <label>Status</label>
-            <select value={status} onChange={event => onStatusChange(event.target.value)}>
+            <label htmlFor="customer-status">Status</label>
+            <select id="customer-status" value={status} onChange={event => onStatusChange(event.target.value)}>
               <option value="all">All statuses</option>
               <option value="active">Active</option>
               <option value="barred">Barred</option>
             </select>
           </div>
           <div className="field">
-            <label>Balance</label>
-            <select value={balance} onChange={event => onBalanceChange(event.target.value)}>
+            <label htmlFor="customer-balance">Balance</label>
+            <select id="customer-balance" value={balance} onChange={event => onBalanceChange(event.target.value)}>
               <option value="all">Any balance</option>
               <option value="positive">Positive</option>
               <option value="zero">Zero</option>
@@ -105,8 +97,8 @@ export function CustomersPanel({
             </select>
           </div>
           <div className="field">
-            <label>Sort</label>
-            <select value={sort} onChange={event => onSortChange(event.target.value)}>
+            <label htmlFor="customer-sort">Sort</label>
+            <select id="customer-sort" value={sort} onChange={event => onSortChange(event.target.value)}>
               <option value="name-asc">Name A-Z</option>
               <option value="name-desc">Name Z-A</option>
               <option value="number-asc">Customer number</option>
@@ -124,6 +116,8 @@ export function CustomersPanel({
           >
             <Icon name="x" size={18} />
           </button>
+            </div>
+          </details>
         </div>
       )}
 

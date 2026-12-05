@@ -10,6 +10,8 @@ import {
 import { AccountDetailsPanel } from '../Profile/AccountDetailsPanel.jsx';
 import { ChangePasswordPanel } from '../Auth/ChangePasswordPanel.jsx';
 import { Icon } from '../Shared/Icon.jsx';
+import { WorkspaceHeader, WorkspaceNavigation } from '../Shared/WorkspaceNavigation.jsx';
+import { CalendarSubscriptions } from '../Shared/CalendarSubscriptions.jsx';
 import { CleaningSchedulePanel } from './CleaningSchedulePanel.jsx';
 import { CleaningCustomersPanel } from '../Cleaning/CleaningCustomersPanel.jsx';
 
@@ -262,13 +264,16 @@ export function CleaningManager({ user, onLogout, onUserUpdated }) {
   const [repeatIntervalWeeks, setRepeatIntervalWeeks] = useState('1');
   const [repeatCount, setRepeatCount] = useState('1');
   const [savingAction, setSavingAction] = useState('');
-  const managerTabs = useMemo(() => ([
-    ['schedule', 'Schedule'],
-    ['customers', 'Cleaning customers'],
-    ['assignments', 'Add assignment'],
-    ['tasks', 'Edit tasks'],
-    ['account', 'Account'],
-  ]), []);
+  const managerNavigation = [
+    { id: 'schedule', label: 'Schedule', icon: 'calendar' },
+    { id: 'customers', label: 'Customers', icon: 'people' },
+    { id: 'tasks-menu', label: 'Tasks', icon: 'clipboard', sections: [
+      { id: 'assignments', label: 'Add assignment', icon: 'plus', description: 'Plan one visit or a repeating assignment' },
+      { id: 'tasks', label: 'Edit tasks', icon: 'edit', description: 'Manage the tasks for a cleaning project' },
+    ] },
+    { id: 'account', label: 'Account', icon: 'user' },
+    ...(userHasRole(user, 'ADMIN') ? [{ id: 'admin', label: 'Admin', icon: 'overview', to: '/admin' }] : []),
+  ];
   const projects = useMemo(() => buildProjectSummaries(appointments), [appointments]);
   const selectedProject = useMemo(
     () => projects.find((project) => project.key === selectedProjectKey) || null,
@@ -545,31 +550,9 @@ export function CleaningManager({ user, onLogout, onUserUpdated }) {
 
   return (
     <main className="profile-page employee-page cleaning-manager-page">
-      <section className="profile-hero">
-        <div>
-          <div className="section-eyebrow">Cleaning manager</div>
-          <h1>Cleaning operations.</h1>
-          <p>{user?.email}</p>
-        </div>
-        <button className="btn btn-cream" type="button" onClick={onLogout}>
-          Log out <Icon name="logout" size={18} />
-        </button>
-      </section>
+      <WorkspaceHeader title="Cleaning manager" user={user} onLogout={onLogout} />
 
-      <div className="employee-tabs" role="tablist" aria-label="Cleaning manager sections">
-        {managerTabs.map(([value, label]) => (
-          <button
-            className={`employee-tab ${activeTab === value ? 'active' : ''}`}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === value}
-            onClick={() => setActiveTab(value)}
-            key={value}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <WorkspaceNavigation items={managerNavigation} activeSection={activeTab} onSelect={setActiveTab} label="Cleaning manager sections" />
 
       {activeTab === 'schedule' && (
         <CleaningSchedulePanel user={user} managerMode />
@@ -803,12 +786,13 @@ export function CleaningManager({ user, onLogout, onUserUpdated }) {
           <div className="profile-section-head">
             <div>
               <div className="section-eyebrow">Account</div>
-              <h2>Security settings</h2>
+              <h2>Account info</h2>
             </div>
           </div>
 
           <section className="profile-grid profile-account-grid">
             <AccountDetailsPanel user={user} onUserUpdated={onUserUpdated} />
+            <CalendarSubscriptions feeds={[["cleaning", "Cleaning schedule"]]} />
             <ChangePasswordPanel />
           </section>
         </section>

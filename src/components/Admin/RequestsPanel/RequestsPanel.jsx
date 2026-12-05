@@ -2,7 +2,6 @@ import { Icon } from '../../Shared/Icon.jsx';
 import { formatDate, getProductDescription, getProductName, getRequester, getStatus, getType, renderValue } from '../adminUtils.js';
 
 export function RequestsPanel({
-  requests,
   unansweredTypeOneRequests,
   selectedRequest,
   selectedProductsState,
@@ -17,27 +16,15 @@ export function RequestsPanel({
 }) {
   return (
       <section className="profile-requests admin-requests">
-         <section className="profile-grid admin-grid">
-        <div className="profile-panel">
-          <span>Total</span>
-          <h2>{requests.length}</h2>
-          <p>All customer requests currently returned by the API.</p>
-        </div>
 
-        <div className="profile-panel accent">
-          <span>Unanswered type 1</span>
-          <h2>{unansweredTypeOneRequests.length}</h2>
-          <p>Catering requests still waiting for follow-up.</p>
-        </div>
-      </section>
-      <br/>
         <div className="profile-section-head">
           <div>
             <div className="section-eyebrow">Overview</div>
-            <h2>Unanswered catering</h2>
+            <h2>Catering requests</h2>
+              <p className="workspace-description">{unansweredTypeOneRequests.length} awaiting a reply</p>
           </div>
           <button className="btn btn-blue" type="button" onClick={onRefresh} disabled={requestsLoading}>
-            Refresh <Icon name="arrow" size={18} />
+            Refresh <Icon name="refresh" size={18} />
           </button>
         </div>
 
@@ -50,7 +37,7 @@ export function RequestsPanel({
         )}
 
         {!requestsLoading && !requestsError && unansweredTypeOneRequests.length === 0 && (
-          <div className="profile-empty">No unanswered type 1 requests found.</div>
+          <div className="profile-empty">All caught up. New catering requests will appear here.</div>
         )}
 
         {unansweredTypeOneRequests.length > 0 && (

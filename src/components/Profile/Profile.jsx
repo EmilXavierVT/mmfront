@@ -4,9 +4,11 @@ import { ChangePasswordPanel } from '../Auth/ChangePasswordPanel.jsx';
 import { AccountDetailsPanel } from './AccountDetailsPanel.jsx';
 import { CleaningClientProfile } from './CleaningClientProfile.jsx';
 import { Icon } from '../Shared/Icon.jsx';
+import { WorkspaceHeader, WorkspaceNavigation } from '../Shared/WorkspaceNavigation.jsx';
 import { RequestList } from './RequestList.jsx';
 
 function StandardProfile({ user, onBook, onLogout, onUserUpdated }) {
+  const [activeSection, setActiveSection] = useState('requests');
   const [requests, setRequests] = useState([]);
   const [requestsLoading, setRequestsLoading] = useState(false);
   const [requestsError, setRequestsError] = useState('');
@@ -50,34 +52,25 @@ function StandardProfile({ user, onBook, onLogout, onUserUpdated }) {
 
   return (
     <main className="profile-page">
-      <section className="profile-hero">
-        <div>
-          <div className="section-eyebrow">Profile</div>
-          <h1>Welcome back.</h1>
-          <p>{user?.email}</p>
-        </div>
-        <button className="btn btn-cream" type="button" onClick={onLogout}>
-          Log out <Icon name="logout" size={18} />
-        </button>
-      </section>
+      <WorkspaceHeader title="Your account" user={user} onLogout={onLogout} />
 
-      <section className="profile-grid">
-        <AccountDetailsPanel user={user} onUserUpdated={onUserUpdated} />
-
-        <div className="profile-panel accent">
-          <span>Next</span>
-          <h2>Make a request</h2>
-          <p>Build a cart, choose a date, and send it straight through with your current session.</p>
-          <button className="btn btn-primary" type="button" onClick={onBook}>
-            Book now <Icon name="arrow" size={18} />
-          </button>
-        </div>
-      </section>
-
-      <section className="profile-grid profile-account-grid">
-        <ChangePasswordPanel />
-      </section>
-
+      <WorkspaceNavigation
+        items={[
+          { id: 'requests', label: 'Requests', icon: 'clipboard' },
+          { id: 'new', label: 'New request', icon: 'plus' },
+          { id: 'account', label: 'Account', icon: 'user' },
+        ]}
+        activeSection={activeSection}
+        onSelect={section => section === 'new' ? onBook() : setActiveSection(section)}
+        label="Your account sections"
+      />
+      {activeSection === 'account' && (
+        <section className="profile-grid profile-account-grid">
+          <AccountDetailsPanel user={user} onUserUpdated={onUserUpdated} />
+          <ChangePasswordPanel />
+        </section>
+      )}
+      {activeSection === 'requests' && (
       <section className="profile-requests">
         <div className="profile-section-head">
           <div>
@@ -85,7 +78,7 @@ function StandardProfile({ user, onBook, onLogout, onUserUpdated }) {
             <h2>Your requests</h2>
           </div>
           <button className="btn btn-blue" type="button" onClick={onBook}>
-            New request <Icon name="arrow" size={18} />
+            New request <Icon name="plus" size={18} />
           </button>
         </div>
 
@@ -115,6 +108,7 @@ function StandardProfile({ user, onBook, onLogout, onUserUpdated }) {
           />
         )}
       </section>
+      )}
     </main>
   );
 }
@@ -122,16 +116,7 @@ function StandardProfile({ user, onBook, onLogout, onUserUpdated }) {
 function YouthIslandProfile({ user, onLogout, onUserUpdated, onYouthIsland }) {
   return (
     <main className="profile-page">
-      <section className="profile-hero">
-        <div>
-          <div className="section-eyebrow">Ungdomsøen</div>
-          <h1>Din profil</h1>
-          <p>{user?.email}</p>
-        </div>
-        <button className="btn btn-cream" type="button" onClick={onLogout}>
-          Log ud <Icon name="logout" size={18} />
-        </button>
-      </section>
+      <WorkspaceHeader title="Din profil" user={user} onLogout={onLogout} />
 
       <section className="profile-grid">
         <AccountDetailsPanel user={user} onUserUpdated={onUserUpdated} />

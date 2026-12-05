@@ -5,6 +5,11 @@ import { subscriptionDealApi } from '../../api/subscriptionDeals.js';
 import { userApi } from '../../api/users.js';
 import { AdminSession } from './AdminSession/AdminSession.jsx';
 import { AdminTabs } from './AdminTabs/AdminTabs.jsx';
+import { OverviewPanel } from './OverviewPanel/OverviewPanel.jsx';
+import { AccountDetailsPanel } from '../Profile/AccountDetailsPanel.jsx';
+import { ChangePasswordPanel } from '../Auth/ChangePasswordPanel.jsx';
+import { WorkspaceHeader } from '../Shared/WorkspaceNavigation.jsx';
+import { CalendarSubscriptions } from '../Shared/CalendarSubscriptions.jsx';
 import { CalendarPanel } from './CalendarPanel/CalendarPanel.jsx';
 import { CustomersPanel } from './CustomersPanel/CustomersPanel.jsx';
 import { CleaningCustomersPanel } from '../Cleaning/CleaningCustomersPanel.jsx';
@@ -165,6 +170,7 @@ export function Admin({
   productsLoading = false,
   productsError = '',
   onLogout,
+  onUserUpdated,
   onProductsChanged,
 }) {
   const [adminTab, setAdminTab] = useState('requests');
@@ -172,7 +178,7 @@ export function Admin({
   const [selectedCalendarEventKey, setSelectedCalendarEventKey] = useState(null);
   const [selectedHistoryRequestId, setSelectedHistoryRequestId] = useState(null);
   const [selectedCustomerKey, setSelectedCustomerKey] = useState(null);
-  const [calendarCursor, setCalendarCursor] = useState(null);
+  const [calendarCursor, setCalendarCursor] = useState(() => new Date());
   const [updatingRequest, setUpdatingRequest] = useState(null);
   const [userForm, setUserForm] = useState(initialUserForm);
   const [userSaving, setUserSaving] = useState(false);
@@ -292,7 +298,7 @@ export function Admin({
   );
 
   const selectedCalendarEvent = useMemo(
-    () => calendarEvents.find(event => event.key === selectedCalendarEventKey) || calendarEvents[0] || null,
+    () => calendarEvents.find(event => event.key === selectedCalendarEventKey) || null,
     [calendarEvents, selectedCalendarEventKey],
   );
 
@@ -802,21 +808,28 @@ export function Admin({
 
   return (
     <main className="profile-page admin-page">
-      {/* <section className="profile-hero">
-        <div>
-          <div className="section-eyebrow">Admin</div>
-          <h1>Requests</h1>
-          <p>{user?.email}</p>
-        </div>
-      </section> */}
+      <WorkspaceHeader title="Admin" />
+      <AdminTabs adminTab={adminTab} onTabChange={setAdminTab} user={user} onLogout={onLogout} />
 
-     
-
-      <AdminTabs adminTab={adminTab} onTabChange={setAdminTab} />
+      {adminTab === 'overview' && (
+        <OverviewPanel
+          requests={unansweredTypeOneRequests}
+          events={calendarEvents}
+          users={customers}
+          products={products}
+          loading={{ requests: requestsLoading, events: requestsLoading || youthIslandBookingsLoading, users: usersLoading, products: productsLoading }}
+          errors={{ requests: requestsError, events: requestsError || youthIslandBookingsError, users: usersError, products: productsError }}
+          onSelect={setAdminTab}
+          onSelectEvent={event => {
+            setSelectedCalendarEventKey(event.key);
+            setCalendarCursor(new Date(event.startDate));
+            setAdminTab('calendar');
+          }}
+        />
+      )}
 
       {adminTab === 'requests' && (
         <RequestsPanel
-          requests={requests}
           unansweredTypeOneRequests={unansweredTypeOneRequests}
           selectedRequest={selectedRequest}
           selectedProductsState={selectedProductsState}
@@ -833,7 +846,6 @@ export function Admin({
 
       {adminTab === 'calendar' && (
         <CalendarPanel
-          youthIslandBookings={youthIslandCalendarBookings}
           calendarEvents={calendarEvents}
           selectedCalendarEvent={selectedCalendarEvent}
           selectedCalendarProductsState={selectedCalendarProductsState}
@@ -844,6 +856,7 @@ export function Admin({
           calendarEventsByDay={calendarEventsByDay}
           onRefresh={refreshCalendar}
           onMoveMonth={moveCalendarMonth}
+          onToday={() => setCalendarCursor(new Date())}
           onSelectEvent={setSelectedCalendarEventKey}
         />
       )}
@@ -925,7 +938,6 @@ export function Admin({
         <EmailPanel
           users={customers}
           economicCustomers={economicCustomers}
-          senderEmail={user?.email}
         />
       )}
 
@@ -965,7 +977,18 @@ export function Admin({
         />
       )}
 
-      <AdminSession user={user} onLogout={onLogout} />
+      {adminTab === 'account' && (
+        <section className="profile-grid profile-account-grid">
+          <AccountDetailsPanel user={user} onUserUpdated={onUserUpdated} />
+          <CalendarSubscriptions feeds={[
+            ['catering', 'Catering requests'],
+            ['cleaning', 'Cleaning schedule'],
+            ['admin', 'Admin calendar'],
+          ]} />
+          <ChangePasswordPanel />
+          <AdminSession user={user} onLogout={onLogout} />
+        </section>
+      )}
     </main>
   );
 }

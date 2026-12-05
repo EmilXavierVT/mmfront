@@ -13,20 +13,6 @@ export function HistoryPanel({
 }) {
   return (
         <section className="profile-requests admin-history">
-          <section className="profile-grid admin-grid">
-            <div className="profile-panel">
-              <span>Status 6</span>
-              <h2>{historyRequests.length}</h2>
-              <p>Requests that have passed their end time and have been moved to history.</p>
-            </div>
-
-            <div className="profile-panel accent">
-              <span>Selected</span>
-              <h2>{selectedHistoryRequest ? `#${selectedHistoryRequest.id || 'New'}` : 'None'}</h2>
-              <p>{selectedHistoryRequest?.location || 'Choose a historical request to see the overview.'}</p>
-            </div>
-          </section>
-          <br />
 
           <div className="profile-section-head">
             <div>
@@ -34,7 +20,7 @@ export function HistoryPanel({
               <h2>Finished requests</h2>
             </div>
             <button className="btn btn-blue" type="button" onClick={onRefresh} disabled={requestsLoading}>
-              Refresh <Icon name="arrow" size={18} />
+              Refresh <Icon name="refresh" size={18} />
             </button>
           </div>
 
@@ -51,7 +37,7 @@ export function HistoryPanel({
           )}
 
           {!requestsLoading && !requestsError && historyRequests.length === 0 && (
-            <div className="profile-empty">No status 6 requests found.</div>
+            <div className="profile-empty">No finished requests yet.</div>
           )}
 
           {historyRequests.length > 0 && (

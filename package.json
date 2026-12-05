@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:demo": "vite --config vite.demo.config.js --mode demo --host 127.0.0.1 --port 5174 --strictPort",
     "build": "vite build",
-    "test": "node --test src/lib/*.test.js src/api/*.test.js",
+    "test": "node --test src/lib/*.test.js src/api/*.test.js dev/*.test.mjs",
     "lint": "eslint .",
     "preview": "vite preview"
   },

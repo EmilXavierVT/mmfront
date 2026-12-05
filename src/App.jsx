@@ -106,6 +106,7 @@ function AdminPage({
   productsLoading,
   productsError,
   onLogout,
+  onUserUpdated,
   onProductsChanged,
 }) {
   if (!isAdmin) {
@@ -120,6 +121,7 @@ function AdminPage({
         productsLoading={productsLoading}
         productsError={productsError}
         onLogout={onLogout}
+        onUserUpdated={onUserUpdated}
         onProductsChanged={onProductsChanged}
       />
     </Page>
@@ -323,7 +325,6 @@ export default function App() {
   const canUseCleaningManager = isAdmin || hasUserRole(user, 'CLEANING_MANAGER');
   const canUseYouthIsland = isAdmin || hasUserRole(user, 'YOUTH_ISLAND');
   const accountPage = hasUserRole(user, 'YOUTH_ISLAND') ? 'profile' : getUserHomePage(user);
-  const isYouthIslandRoute = active === 'youthIsland';
 
   useEffect(() => {
     let active = true;
@@ -488,6 +489,9 @@ export default function App() {
         accountPath={PAGE_PATHS[accountPage] || PAGE_PATHS.profile}
         onAccount={() => openAuth()}
       />
+      {import.meta.env.DEV && import.meta.env.MODE === 'demo' && (
+        <aside className="local-demo-notice">Local test · Sample data · Edits reset on restart</aside>
+      )}
       <Routes>
         <Route
           path="/admin"
@@ -499,6 +503,7 @@ export default function App() {
               productsLoading={productsLoading}
               productsError={productsError}
               onLogout={handleLogout}
+              onUserUpdated={handleUserUpdated}
               onProductsChanged={loadProducts}
             />
           )}
@@ -591,7 +596,7 @@ export default function App() {
         />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-      {!isYouthIslandRoute && <Footer onNav={navigateTo} />}
+      {!['admin', 'profile', 'employee', 'cleaningManager', 'youthIsland'].includes(active) && <Footer onNav={navigateTo} />}
       <TweaksUI tweaks={tweaks} setTweak={setTweak} />
       {authOpen && (
         <AuthModal

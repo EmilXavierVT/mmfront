@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { cleaningAppointmentApi } from '../../api/cleaningAppointments.js';
 import { economicCustomerApi } from '../../api/economicCustomers.js';
 import { userApi } from '../../api/users.js';
 import { CleaningAssignmentChecklist } from '../Cleaning/CleaningAssignmentChecklist.jsx';
-import { CalendarSubscriptions } from '../Shared/CalendarSubscriptions.jsx';
 import { Icon } from '../Shared/Icon.jsx';
 import {
   formatCalendarDay,
@@ -224,21 +223,6 @@ function getWeekDays(value) {
   });
 }
 
-function getCalendarRailDays(value) {
-  const startDate = getWeekStart(value);
-
-  return Array.from({ length: 84 }, (_, index) => {
-    const date = new Date(startDate);
-    date.setDate(startDate.getDate() + index);
-
-    return {
-      date,
-      key: getDateKey(date),
-      isToday: getDateKey(date) === getDateKey(new Date()),
-    };
-  });
-}
-
 function formatWeekRange(value) {
   const days = getWeekDays(value);
   const [firstDay] = days;
@@ -318,7 +302,6 @@ export function CleaningSchedulePanel({ user, managerMode = false }) {
   ), [sortedAppointments]);
 
   const weekDays = useMemo(() => getWeekDays(calendarCursor), [calendarCursor]);
-  const calendarRailDays = useMemo(() => getCalendarRailDays(calendarCursor), [calendarCursor]);
   const weekRangeLabel = useMemo(() => formatWeekRange(calendarCursor), [calendarCursor]);
   const weeklyAppointmentCount = useMemo(() => (
     weekDays.reduce((count, day) => count + (appointmentsByDay[day.key]?.length || 0), 0)
@@ -337,7 +320,23 @@ export function CleaningSchedulePanel({ user, managerMode = false }) {
       [section]: !current[section],
     }));
   }
+  const detail = useRef(null);
+  useEffect(() => {
+    if (selectedAppointmentId && window.matchMedia('(max-width: 900px)').matches) {
+      detail.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+  }, [selectedAppointmentId]);
   const selectedDayLabel = formatCalendarDay(selectedDateKey);
+  const selectedDayAppointments = appointmentsByDay[selectedDateKey] || [];
+
+  function moveWeek(direction) {
+    const nextDate = new Date(calendarCursor);
+    nextDate.setDate(nextDate.getDate() + direction * 7);
+    setCalendarCursor(nextDate);
+    setSelectedDateKey(getDateKey(nextDate));
+    setSelectedAppointmentId(null);
+  }
+
   useEffect(() => {
     if (!cleaningStaffId) return;
 
@@ -715,17 +714,14 @@ export function CleaningSchedulePanel({ user, managerMode = false }) {
       <div className="profile-section-head">
         <div>
           <div className="section-eyebrow">Cleaning</div>
-          <h2>{managerMode ? 'Manage cleaning visits' : 'Schedule cleaning visits'}</h2>
+          <h2>{managerMode ? 'Cleaning schedule' : 'Your schedule'}</h2>
         </div>
         <button className="btn btn-blue" type="button" onClick={() => refreshSchedule()} disabled={scheduleLoading}>
-          Refresh <Icon name="arrow" size={18} />
+          Refresh <Icon name="refresh" size={18} />
         </button>
       </div>
 
-      <CalendarSubscriptions
-        title="Cleaning calendar link"
-        feeds={managerMode ? [['cleaning', 'Cleaning schedule']] : [['my-cleaning', 'My cleaning schedule']]}
-      />
+
 
       {!cleaningStaffId && (
         <div className="profile-empty">We could not find your user id in the login session.</div>
@@ -746,11 +742,7 @@ export function CleaningSchedulePanel({ user, managerMode = false }) {
                 <button
                   className="admin-calendar-nav"
                   type="button"
-                  onClick={() => setCalendarCursor((current) => {
-                    const nextDate = new Date(current);
-                    nextDate.setDate(nextDate.getDate() - 7);
-                    return nextDate;
-                  })}
+                  onClick={() => moveWeek(-1)}
                   aria-label="Previous week"
                 >
                   <Icon name="chevL" size={18} />
@@ -761,17 +753,13 @@ export function CleaningSchedulePanel({ user, managerMode = false }) {
                   <p>{weeklyAppointmentCount} assignment{weeklyAppointmentCount === 1 ? '' : 's'} this week</p>
                 </div>
                 <div className="employee-cleaning-week-actions">
-                  <button className="btn btn-ghost" type="button" onClick={() => setCalendarCursor(new Date())}>
+                  <button className="btn btn-ghost" type="button" onClick={() => { const today = new Date(); setCalendarCursor(today); setSelectedDateKey(getDateKey(today)); setSelectedAppointmentId(null); }}>
                     Today
                   </button>
                   <button
                     className="admin-calendar-nav"
                     type="button"
-                    onClick={() => setCalendarCursor((current) => {
-                      const nextDate = new Date(current);
-                      nextDate.setDate(nextDate.getDate() + 7);
-                      return nextDate;
-                    })}
+                    onClick={() => moveWeek(1)}
                     aria-label="Next week"
                   >
                     <Icon name="chev" size={18} />
@@ -780,75 +768,59 @@ export function CleaningSchedulePanel({ user, managerMode = false }) {
               </div>
 
               <div className="employee-cleaning-week-grid">
-                {calendarRailDays.map((day) => {
+                {weekDays.map((day) => {
                   const dayAppointments = appointmentsByDay[day.key] || [];
                   const isSelectedDay = day.key === selectedDateKey;
-
                   return (
-                    <div
-                      className={`employee-cleaning-week-day ${day.isToday ? 'today' : ''} ${isSelectedDay ? 'employee-cleaning-day-selected' : ''}`}
-                      key={day.key}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => {
-                        setSelectedDateKey(day.key);
-                        setCalendarCursor(day.date);
-                        if (!dayAppointments.some((appointment) => appointment.id === selectedAppointmentId)) {
-                          setSelectedAppointmentId(dayAppointments[0]?.id || null);
-                        }
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault();
-                          setSelectedDateKey(day.key);
-                          setCalendarCursor(day.date);
-                          if (!dayAppointments.some((appointment) => appointment.id === selectedAppointmentId)) {
-                            setSelectedAppointmentId(dayAppointments[0]?.id || null);
-                          }
-                        }
-                      }}
-                    >
-                      <div className="employee-cleaning-week-day-head">
+                    <div className={`employee-cleaning-week-day ${day.isToday ? 'today' : ''} ${isSelectedDay ? 'employee-cleaning-day-selected' : ''}`} key={day.key}>
+                      <button
+                        className="employee-cleaning-day-select"
+                        type="button"
+                        aria-label={`${formatCalendarDay(day.date)}, ${dayAppointments.length} visits`}
+                        aria-pressed={isSelectedDay}
+                        aria-current={day.isToday ? 'date' : undefined}
+                        onClick={() => { setSelectedDateKey(day.key); setSelectedAppointmentId(null); }}
+                      >
                         <span>{new Intl.DateTimeFormat('en-DK', { weekday: 'short' }).format(day.date)}</span>
                         <strong>{day.date.getDate()}</strong>
-                      </div>
+                        <span className="cleaning-day-count" aria-hidden="true">{dayAppointments.length || '·'}</span>
+                      </button>
                       <div className="employee-cleaning-week-events">
                         {dayAppointments.map((appointment) => {
-                          const isSelected = selectedAppointment?.id === appointment.id;
                           const client = cleaningClientsById[getAppointmentCustomerKey(appointment)];
-
                           return (
                             <button
-                              className={`admin-calendar-event ${isSelected ? 'selected' : ''}`}
+                              className={`admin-calendar-event ${selectedAppointment?.id === appointment.id ? 'selected' : ''}`}
                               type="button"
-                              key={appointment.id || `${appointment.appointmentTime}-${getAppointmentCustomerKey(appointment)}`}
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                startEditAppointment(appointment);
-                              }}
+                              key={appointment.id}
+                              onClick={() => startEditAppointment(appointment)}
                             >
                               <strong>{formatTimeOnly(appointment.appointmentTime)}</strong>
-                              <small>
-                                {getClientName(client)}
-                                {' · '}
-                                {appointment.cleaningStaffId
-                                  ? getStaffName(cleaningStaffById[String(appointment.cleaningStaffId)])
-                                  : 'Unassigned'}
-                              </small>
+                              <small>{getClientName(client)} · {appointment.cleaningStaffId ? getStaffName(cleaningStaffById[String(appointment.cleaningStaffId)]) : 'Unassigned'}</small>
                             </button>
                           );
                         })}
                       </div>
-                      {dayAppointments.length === 0 && (
-                        <div className="employee-cleaning-week-empty">No visits</div>
-                      )}
+                      {dayAppointments.length === 0 && <div className="employee-cleaning-week-empty">No visits</div>}
                     </div>
                   );
                 })}
               </div>
             </section>
 
-            <article className="employee-history-detail employee-cleaning-detail employee-cleaning-detail-popup">
+            <section className="calendar-agenda cleaning-day-agenda" aria-label="Visits for selected day">
+              <div className="calendar-agenda-head"><h3>{selectedDayLabel}</h3><span>{selectedDayAppointments.length} visit{selectedDayAppointments.length === 1 ? '' : 's'}</span></div>
+              {selectedDayAppointments.length === 0 && <p className="calendar-agenda-empty">No visits planned for this day.</p>}
+              {selectedDayAppointments.map(appointment => (
+                <button className={`calendar-agenda-event ${selectedAppointment?.id === appointment.id ? 'selected' : ''}`} type="button" key={appointment.id} aria-pressed={selectedAppointment?.id === appointment.id} onClick={() => startEditAppointment(appointment)}>
+                  <span className="calendar-agenda-time">{formatTimeOnly(appointment.appointmentTime)}</span>
+                  <span><strong>{getClientName(cleaningClientsById[getAppointmentCustomerKey(appointment)])}</strong><small>{getStaffName(cleaningStaffById[String(appointment.cleaningStaffId)])} · {formatDuration(appointment.durationMinutes)}</small></span>
+                  <Icon name="chev" size={16} />
+                </button>
+              ))}
+            </section>
+
+            <article ref={detail} className={`employee-history-detail employee-cleaning-detail employee-cleaning-detail-popup ${selectedAppointment ? 'has-selection' : ''}`}>
               <div className="employee-history-head">
                 <div>
                   <span>{selectedAppointment ? 'Selected appointment' : 'Selected day'}</span>

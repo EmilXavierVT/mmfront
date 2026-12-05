@@ -49,20 +49,6 @@ export function UsersPanel({
 
   return (
         <section className="profile-requests admin-customers">
-          <section className="profile-grid admin-grid">
-            <div className="profile-panel">
-              <span>Users</span>
-              <h2>{customers.length}</h2>
-              <p>Users returned by the user API with request history attached.</p>
-            </div>
-
-            <div className="profile-panel accent">
-              <span>Selected</span>
-              <h2>{selectedCustomerRequestsState.loading ? '...' : selectedCustomerRequestsState.items.length}</h2>
-              <p>{selectedCustomer?.email || 'Choose a user to see their request history.'}</p>
-            </div>
-          </section>
-          <br />
 
           <div className="profile-section-head">
             <div>
@@ -70,10 +56,12 @@ export function UsersPanel({
               <h2>User overview</h2>
             </div>
             <button className="btn btn-blue" type="button" onClick={onRefresh} disabled={usersLoading || userBusy}>
-              Refresh <Icon name="arrow" size={18} />
+              Refresh <Icon name="refresh" size={18} />
             </button>
           </div>
 
+          <details className="workspace-disclosure">
+            <summary><Icon name="plus" size={18} /> Create a user</summary>
           <form className="admin-product-form admin-user-form" onSubmit={onCreateUser}>
             {userError && <div className="form-error">{userError}</div>}
             {userSuccess && <div className="form-success">{userSuccess}</div>}
@@ -157,6 +145,7 @@ export function UsersPanel({
               </div>
             </div>
           </form>
+          </details>
 
           {usersLoading && (
             <div className="profile-empty">Loading users...</div>

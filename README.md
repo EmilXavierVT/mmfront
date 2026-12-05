@@ -25,6 +25,23 @@ Vite runs on `http://localhost:5173` by default.
 
 The app uses `/api` as its base path. Vite proxies it to the API configured in `vite.config.js`. To run against a local backend, change that proxy target to `http://localhost:7030`.
 
+### Local layout testing
+
+```sh
+npm run dev:demo
+```
+
+Open `http://127.0.0.1:5174` and sign in with `admin@local.test` and `LocalAdmin123!`.
+This mode uses a local test API with sample requests, customers, cleaning visits,
+products and bookings. It does not connect to the live API. Edits and test users
+stay in memory and reset when the server restarts. Login works through the normal
+form, and the test session survives page reloads while the server is running.
+
+Email delivery and invoice creation are disabled in this mode. The test API is
+enabled only by `dev:demo`; production builds and normal development use the
+configured backend. `npm test` also checks the test login, session restoration,
+logout, isolated edits and the mode boundary.
+
 Keep `VITE_API_BASE_URL=/api` for production and route `/api/*` to the backend on the same HTTPS origin. Persistent login uses a SameSite cookie; a direct API on a different site can be blocked by browser third-party-cookie policies. The backend README covers cross-site configuration when it is necessary.
 
 ## Login sessions

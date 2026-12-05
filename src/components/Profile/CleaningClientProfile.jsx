@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { cleaningAppointmentApi } from '../../api/cleaningAppointments.js';
 import { subscriptionDealApi } from '../../api/subscriptionDeals.js';
 import { userApi } from '../../api/users.js';
 import { formatCalendarDay, formatCalendarMonth, formatDate, getDateKey, getMonthDays, getUserEmail, getUserFirstName, getUserId, getUserLastName, isCleaningStaffUser } from '../Admin/adminUtils.js';
 import { ChangePasswordPanel } from '../Auth/ChangePasswordPanel.jsx';
 import { Icon } from '../Shared/Icon.jsx';
+import { WorkspaceHeader, WorkspaceNavigation } from '../Shared/WorkspaceNavigation.jsx';
 import { AccountDetailsPanel } from './AccountDetailsPanel.jsx';
 import { CleaningCustomersPanel } from '../Cleaning/CleaningCustomersPanel.jsx';
 
@@ -280,6 +281,12 @@ export function CleaningClientProfile({ user, onLogout, onUserUpdated }) {
     () => sortedAppointments.find((appointment) => appointment.id === selectedAppointmentId) || null,
     [selectedAppointmentId, sortedAppointments],
   );
+  const appointmentDetail = useRef(null);
+  useEffect(() => {
+    if (selectedAppointmentId && window.matchMedia('(max-width: 900px)').matches) {
+      appointmentDetail.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+  }, [selectedAppointmentId]);
   const recentVacationAppointments = useMemo(
     () => sortedAppointments
       .filter((appointment) => appointment.vacation && isWithinLastYear(appointment.appointmentTime))
@@ -404,17 +411,6 @@ export function CleaningClientProfile({ user, onLogout, onUserUpdated }) {
   }, [isSubscriber, userId]);
 
   useEffect(() => {
-    if (!selectedAppointmentId && sortedAppointments.length) {
-      const timeout = window.setTimeout(() => {
-        setSelectedAppointmentId(sortedAppointments[0].id);
-        setSelectedDateKey(getDateKey(sortedAppointments[0].appointmentTime));
-      }, 0);
-
-      return () => window.clearTimeout(timeout);
-    }
-  }, [selectedAppointmentId, sortedAppointments]);
-
-  useEffect(() => {
     const timeout = window.setTimeout(() => {
       if (!selectedAppointment) {
         setAppointmentTimeInput('');
@@ -426,6 +422,21 @@ export function CleaningClientProfile({ user, onLogout, onUserUpdated }) {
 
     return () => window.clearTimeout(timeout);
   }, [selectedAppointment]);
+
+  function selectCalendarDay(day) {
+    setSelectedDateKey(day.key);
+    if (!day.inMonth) setCalendarCursor(day.date);
+    setSelectedAppointmentId(null);
+    setCreateForm(current => ({ ...current, appointmentTime: '' }));
+  }
+
+  function moveCalendarMonth(direction) {
+    const nextMonth = new Date(calendarCursor.getFullYear(), calendarCursor.getMonth() + direction, 1);
+    setCalendarCursor(nextMonth);
+    setSelectedDateKey(getDateKey(nextMonth));
+    setSelectedAppointmentId(null);
+    setCreateForm(current => ({ ...current, appointmentTime: '' }));
+  }
 
   async function refreshAppointments(successMessage = '') {
     if (!userId) return [];
@@ -643,64 +654,39 @@ export function CleaningClientProfile({ user, onLogout, onUserUpdated }) {
   }
 
   return (
-    <main className="profile-page">
-      <section className="profile-hero">
-        <div>
-          <div className="section-eyebrow">Cleaning customer</div>
-          <h1>{isSubscriber ? 'Your subscription plan.' : 'Your flex cleaning plan.'}</h1>
-          <p>{user?.email}</p>
-        </div>
-        <button className="btn btn-cream" type="button" onClick={onLogout}>
-          Log out <Icon name="logout" size={18} />
-        </button>
-      </section>
+    <main className="profile-page cleaning-client-page">
+      <WorkspaceHeader title="Your cleaning" user={user} onLogout={onLogout} />
 
-      <div className="employee-tabs" role="tablist" aria-label="Cleaning customer sections">
-        {tabs.map(([value, label]) => (
-          <button
-            className={`employee-tab ${activeTab === value ? 'active' : ''}`}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === value}
-            onClick={() => setActiveTab(value)}
-            key={value}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <WorkspaceNavigation
+        items={tabs.map(([id, label]) => ({
+          id,
+          label: id === 'profile' ? 'Account' : label,
+          icon: { calendar: 'calendar', vacation: 'home', 'cleaning-list': 'clipboard', profile: 'user' }[id],
+        }))}
+        activeSection={activeTab}
+        onSelect={setActiveTab}
+        label="Cleaning customer sections"
+      />
 
       {error && <div className="form-error employee-feedback">{error}</div>}
       {success && <div className="form-success employee-feedback">{success}</div>}
 
       {activeTab === 'calendar' && (
         <section className="profile-requests employee-worklogs">
-          <section className="profile-grid admin-grid">
-            <div className="profile-panel">
-              <span>Appointments</span>
-              <h2>{sortedAppointments.length}</h2>
-              <p>Your upcoming and past cleaning visits.</p>
-            </div>
-
-            <div className="profile-panel accent">
-              <span>{isSubscriber ? 'Vacations left' : 'Available staff'}</span>
-              <h2>{isSubscriber ? vacationsRemaining : cleaningStaff.length}</h2>
-              <p>{isSubscriber ? `You can use up to ${vacationLimit} vacation appointments across your yearly vacation window.` : 'Available slots are based on cleaning staff calendars.'}</p>
-            </div>
-          </section>
-          <br />
-
           <div className="profile-section-head">
             <div>
               <div className="section-eyebrow">Calendar</div>
-              <h2>Your cleaning appointments</h2>
+              <h2>Your calendar</h2>
+              <p className="workspace-description">{sortedAppointments.length} cleaning visits</p>
             </div>
             <button className="btn btn-blue" type="button" onClick={() => refreshAppointments()} disabled={loading}>
-              Refresh <Icon name="arrow" size={18} />
+              Refresh <Icon name="refresh" size={18} />
             </button>
           </div>
 
           {isFlex && (
+          <details className="workspace-disclosure">
+            <summary><Icon name="plus" size={18} /> Book a cleaning visit</summary>
           <form className="admin-product-form employee-cleaning-form" onSubmit={handleCreateAppointment}>
             <div className="employee-cleaning-form-head">
               <div>
@@ -763,6 +749,7 @@ export function CleaningClientProfile({ user, onLogout, onUserUpdated }) {
               </button>
             </div>
           </form>
+          </details>
           )}
 
           {!userId && (
@@ -773,19 +760,16 @@ export function CleaningClientProfile({ user, onLogout, onUserUpdated }) {
             <div className="profile-empty">Loading appointments...</div>
           )}
 
-          {userId && !loading && sortedAppointments.length === 0 && !error && (
-            <div className="profile-empty">No cleaning appointments yet.</div>
-          )}
-
-          {sortedAppointments.length > 0 && (
+          {userId && (
             <div className="admin-calendar-layout employee-cleaning-layout">
+              <div className="calendar-main">
               <section className="admin-calendar-board" aria-label="Cleaning appointment calendar">
                 <div className="admin-calendar-head">
-                  <button className="admin-calendar-nav" type="button" onClick={() => setCalendarCursor((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1))} aria-label="Previous month">
+                  <button className="admin-calendar-nav" type="button" onClick={() => moveCalendarMonth(-1)} aria-label="Previous month">
                     <Icon name="chevL" size={18} />
                   </button>
                   <h3>{formatCalendarMonth(calendarCursor)}</h3>
-                  <button className="admin-calendar-nav" type="button" onClick={() => setCalendarCursor((current) => new Date(current.getFullYear(), current.getMonth() + 1, 1))} aria-label="Next month">
+                  <button className="admin-calendar-nav" type="button" onClick={() => moveCalendarMonth(1)} aria-label="Next month">
                     <Icon name="chev" size={18} />
                   </button>
                 </div>
@@ -797,35 +781,22 @@ export function CleaningClientProfile({ user, onLogout, onUserUpdated }) {
                 </div>
 
                 <div className="admin-calendar-grid">
-                  {calendarDays.map((day) => {
+                  {calendarDays.slice(0, calendarDays[35]?.inMonth ? 42 : 35).map((day) => {
                     const dayAppointments = appointmentsByDay[day.key] || [];
                     const isSelectedDay = day.key === selectedDateKey;
 
                     return (
-                      <div
-                        className={`admin-calendar-day ${day.inMonth ? '' : 'muted'} ${isSelectedDay ? 'employee-cleaning-day-selected' : ''}`}
-                        key={day.key}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => {
-                          setSelectedDateKey(day.key);
-                          setCreateForm((current) => ({ ...current, appointmentTime: '' }));
-                          if (!dayAppointments.some((appointment) => appointment.id === selectedAppointmentId)) {
-                            setSelectedAppointmentId(dayAppointments[0]?.id || null);
-                          }
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter' || event.key === ' ') {
-                            event.preventDefault();
-                            setSelectedDateKey(day.key);
-                            setCreateForm((current) => ({ ...current, appointmentTime: '' }));
-                            if (!dayAppointments.some((appointment) => appointment.id === selectedAppointmentId)) {
-                              setSelectedAppointmentId(dayAppointments[0]?.id || null);
-                            }
-                          }
-                        }}
-                      >
-                        <span className="admin-calendar-date">{day.date.getDate()}</span>
+                      <div className={`admin-calendar-day ${day.inMonth ? '' : 'muted'} ${isSelectedDay ? 'selected-day' : ''}`} key={day.key}>
+                        <button
+                          className={`admin-calendar-date ${day.key === getDateKey(new Date()) ? 'today' : ''}`}
+                          type="button"
+                          aria-label={`${formatCalendarDay(day.date)}, ${dayAppointments.length} visits`}
+                          aria-pressed={isSelectedDay}
+                          onClick={() => selectCalendarDay(day)}
+                        >
+                          {day.date.getDate()}
+                          <span className="calendar-day-markers" aria-hidden="true">{dayAppointments.slice(0, 3).map(appointment => <i key={appointment.id} />)}</span>
+                        </button>
                         <div className="admin-calendar-events">
                           {dayAppointments.map((appointment) => {
                             const isSelected = selectedAppointment?.id === appointment.id;
@@ -853,7 +824,20 @@ export function CleaningClientProfile({ user, onLogout, onUserUpdated }) {
                 </div>
               </section>
 
-              <article className="employee-history-detail employee-cleaning-detail">
+              <section className="calendar-agenda" aria-label="Your visits for selected day">
+                <div className="calendar-agenda-head"><h3>{formatCalendarDay(selectedDateKey)}</h3><span>{(appointmentsByDay[selectedDateKey] || []).length} visits</span></div>
+                {!(appointmentsByDay[selectedDateKey] || []).length && <p className="calendar-agenda-empty">No visits planned for this day.</p>}
+                {(appointmentsByDay[selectedDateKey] || []).map(appointment => (
+                  <button className={`calendar-agenda-event ${selectedAppointmentId === appointment.id ? 'selected' : ''}`} type="button" key={appointment.id} aria-pressed={selectedAppointmentId === appointment.id} onClick={() => setSelectedAppointmentId(appointment.id)}>
+                    <span className="calendar-agenda-time">{formatTimeOnly(appointment.appointmentTime)}</span>
+                    <span><strong>{getAppointmentLabel(appointment)}</strong><small>{formatDuration(appointment.durationMinutes)} · {getStaffName(staffById[String(appointment.cleaningStaffId)])}</small></span>
+                    <Icon name="chev" size={16} />
+                  </button>
+                ))}
+              </section>
+              </div>
+
+              <article ref={appointmentDetail} className={`employee-history-detail employee-cleaning-detail client-calendar-detail ${selectedAppointment ? 'has-selection' : ''}`}>
                 {selectedAppointment ? (
                   <>
                     {selectedAppointment.cancellationTime && (

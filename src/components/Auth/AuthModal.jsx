@@ -120,6 +120,9 @@ export function AuthModal({ onClose, onAuthenticated, initialEmail = '', initial
     <div className="auth-shell" role="dialog" aria-modal="true" aria-labelledby="auth-title">
       <button className="auth-backdrop" type="button" aria-label="Close account panel" onClick={onClose} />
       <form className="auth-modal" onSubmit={submit}>
+        {import.meta.env.DEV && import.meta.env.MODE === 'demo' && (
+          <p className="local-demo-login">Test admin: <strong>admin@local.test</strong><br />Password: <strong>LocalAdmin123!</strong></p>
+        )}
         <div className="auth-head">
           <div>
             <div className="section-eyebrow">Account</div>

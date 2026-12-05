@@ -85,18 +85,6 @@ export function ProductsPanel({
 
   return (
     <section className="profile-requests admin-products">
-      <section className="profile-grid admin-grid">
-        <div className="profile-panel">
-          <span>Products</span>
-          <h2>{products.length}</h2>
-          <p>Available products returned by e-conomic.</p>
-        </div>
-        <div className="profile-panel accent">
-          <span>Source</span>
-          <h2>Live</h2>
-          <p>Product details are not stored in PostgreSQL.</p>
-        </div>
-      </section>
 
       <div className="admin-products-list">
         <div className="profile-section-head admin-products-list-head">
@@ -105,7 +93,7 @@ export function ProductsPanel({
             <h2>Product inventory</h2>
           </div>
           <button className="btn btn-blue" type="button" onClick={onProductsChanged} disabled={productsLoading}>
-            Refresh <Icon name="arrow" size={18} />
+            Refresh <Icon name="refresh" size={18} />
           </button>
         </div>
 
@@ -119,25 +107,29 @@ export function ProductsPanel({
         {editSuccess && <div className="form-success">{editSuccess}</div>}
 
         {products.length > 0 && (
-          <div className="admin-product-filters">
+          <div className="workspace-filters">
             <div className="field admin-product-search">
-              <label>Search products</label>
+              <label htmlFor="product-search">Search products</label>
               <input
+                id="product-search"
                 value={productSearch}
                 onChange={event => onSearchChange(event.target.value)}
                 placeholder="Number, name, group, category"
               />
             </div>
+          <details className="workspace-filter-options">
+            <summary>Filters and sort</summary>
+            <div className="admin-product-filters">
             <div className="field">
-              <label>Product year</label>
-              <select value={productYear} onChange={event => onYearChange(event.target.value)}>
+              <label htmlFor="product-product-year">Product year</label>
+              <select id="product-product-year" value={productYear} onChange={event => onYearChange(event.target.value)}>
                 <option value="all">All years</option>
                 {productYears.map(year => <option key={year} value={year}>{year}</option>)}
               </select>
             </div>
             <div className="field">
-              <label>Minimum price</label>
-              <input
+              <label htmlFor="product-minimum-price">Minimum price</label>
+              <input id="product-minimum-price"
                 type="number"
                 min="0"
                 step="1"
@@ -147,8 +139,8 @@ export function ProductsPanel({
               />
             </div>
             <div className="field">
-              <label>Maximum price</label>
-              <input
+              <label htmlFor="product-maximum-price">Maximum price</label>
+              <input id="product-maximum-price"
                 type="number"
                 min="0"
                 step="1"
@@ -158,8 +150,8 @@ export function ProductsPanel({
               />
             </div>
             <div className="field">
-              <label>Sort</label>
-              <select value={productSort} onChange={event => onSortChange(event.target.value)}>
+              <label htmlFor="product-sort">Sort</label>
+              <select id="product-sort" value={productSort} onChange={event => onSortChange(event.target.value)}>
                 <option value="name-asc">Name A-Z</option>
                 <option value="name-desc">Name Z-A</option>
                 <option value="category-asc">Category A-Z</option>
@@ -177,6 +169,8 @@ export function ProductsPanel({
             >
               <Icon name="x" size={18} />
             </button>
+            </div>
+          </details>
           </div>
         )}
 
@@ -210,8 +204,8 @@ export function ProductsPanel({
                   const saving = savingProductNumber === productNumber;
                   return (
                     <tr key={productNumber}>
-                      <td className="admin-product-id">{productNumber}</td>
-                      <td>
+                      <td data-label="Product no." className="admin-product-id">{productNumber}</td>
+                      <td data-label="Name">
                         {editing ? (
                           <input
                             aria-label={`Name for product ${productNumber}`}
@@ -221,9 +215,9 @@ export function ProductsPanel({
                           />
                         ) : <strong>{product.name}</strong>}
                       </td>
-                      <td>{product.economicProductGroupName || product.economicProductGroupNumber || 'None'}</td>
-                      <td>{typeLabels[String(product.type)] || `Type ${product.type}`}</td>
-                      <td>
+                      <td data-label="Group">{product.economicProductGroupName || product.economicProductGroupNumber || 'None'}</td>
+                      <td data-label="Website category">{typeLabels[String(product.type)] || `Type ${product.type}`}</td>
+                      <td data-label="Price">
                         {editing ? (
                           <input
                             aria-label={`Price for product ${productNumber}`}
@@ -235,8 +229,8 @@ export function ProductsPanel({
                           />
                         ) : `${Number(product.price || 0).toLocaleString('da-DK')} kr`}
                       </td>
-                      <td>{formatUpdatedDate(product.economicLastUpdated)}</td>
-                      <td>
+                      <td data-label="Updated">{formatUpdatedDate(product.economicLastUpdated)}</td>
+                      <td data-label="Description">
                         {editing ? (
                           <textarea
                             aria-label={`Description for product ${productNumber}`}
@@ -247,7 +241,7 @@ export function ProductsPanel({
                           />
                         ) : product.description || 'None'}
                       </td>
-                      <td>
+                      <td data-label="Action">
                         <div className="admin-product-actions">
                           {editing ? (
                             <>

@@ -18,7 +18,7 @@ function uniqueRecipients(recipients) {
   });
 }
 
-export function EmailPanel({ users = [], economicCustomers = [], senderEmail = '' }) {
+export function EmailPanel({ users = [], economicCustomers = [] }) {
   const [emailForm, setEmailForm] = useState(initialEmailForm);
   const [recipientSource, setRecipientSource] = useState('users');
   const [recipientSearch, setRecipientSearch] = useState('');
@@ -98,20 +98,6 @@ export function EmailPanel({ users = [], economicCustomers = [], senderEmail = '
 
   return (
     <section className="profile-requests admin-email">
-      <section className="profile-grid admin-grid">
-        <div className="profile-panel">
-          <span>Recipients</span>
-          <h2>{userOptions.length + economicCustomerOptions.length}</h2>
-          <p>{userOptions.length} local users and {economicCustomerOptions.length} e-conomic customers with email.</p>
-        </div>
-
-        <div className="profile-panel accent">
-          <span>Sender</span>
-          <h2>{senderEmail ? senderEmail.split('@')[0] : 'Admin'}</h2>
-          <p>{senderEmail || 'Authenticated admin session'}</p>
-        </div>
-      </section>
-      <br />
 
       <div className="profile-section-head">
         <div>

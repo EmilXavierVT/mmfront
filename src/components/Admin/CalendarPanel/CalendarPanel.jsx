@@ -1,7 +1,7 @@
-import { CalendarSubscriptions } from '../../Shared/CalendarSubscriptions.jsx';
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../Shared/Icon.jsx';
 import { buildYouthCalendarSchedule } from '../../../lib/youthIslandOrder.js';
-import { formatCalendarDay, formatCalendarMonth, formatDate, getProductDescription, getProductName, getRequester, getStatus } from '../adminUtils.js';
+import { formatCalendarDay, formatCalendarMonth, formatDate, getDateKey, getProductDescription, getProductName, getRequester, getStatus } from '../adminUtils.js';
 
 function getEventTitle(event) {
   if (event?.kind === 'youthIsland') {
@@ -38,7 +38,6 @@ function getEventSubtitle(event) {
 }
 
 export function CalendarPanel({
-  youthIslandBookings,
   calendarEvents,
   selectedCalendarEvent,
   selectedCalendarProductsState,
@@ -49,123 +48,92 @@ export function CalendarPanel({
   calendarEventsByDay,
   onRefresh,
   onMoveMonth,
+  onToday,
   onSelectEvent,
 }) {
-  const selectedCalendarRequest = selectedCalendarEvent?.kind === 'request'
-    ? selectedCalendarEvent.request
-    : null;
-  const selectedYouthIslandBooking = selectedCalendarEvent?.kind === 'youthIsland'
-    ? selectedCalendarEvent.booking
-    : null;
+  const [dayCursor, setDayCursor] = useState(null);
+  const detail = useRef(null);
+  const selectedEventKey = selectedCalendarEvent?.key;
+  useEffect(() => {
+    if (selectedEventKey && window.matchMedia('(max-width: 1050px)').matches) {
+      detail.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+  }, [selectedEventKey]);
+  const monthKey = getDateKey(displayedCalendarCursor).slice(0, 7);
+  const eventDayKey = selectedCalendarEvent ? getDateKey(selectedCalendarEvent.startDate) : '';
+  const selectedDayKey = dayCursor?.startsWith(monthKey) ? dayCursor
+    : eventDayKey.startsWith(monthKey) ? eventDayKey : getDateKey(displayedCalendarCursor);
+  const dayEvents = calendarEventsByDay[selectedDayKey] || [];
+  const todayKey = getDateKey(new Date());
+  const monthEvents = calendarEvents.filter(event => getDateKey(event.startDate).startsWith(monthKey));
+  const selectedCalendarRequest = selectedCalendarEvent?.kind === 'request' ? selectedCalendarEvent.request : null;
+  const selectedYouthIslandBooking = selectedCalendarEvent?.kind === 'youthIsland' ? selectedCalendarEvent.booking : null;
+
+  function selectDay(key) {
+    setDayCursor(key);
+    onSelectEvent(null);
+    if (!key.startsWith(monthKey)) onMoveMonth(key.slice(0, 7) < monthKey ? -1 : 1);
+  }
+
+  function moveMonth(direction) {
+    setDayCursor(null);
+    onSelectEvent(null);
+    onMoveMonth(direction);
+  }
 
   return (
-        <section className="profile-requests admin-calendar">
-          <section className="profile-grid admin-grid">
-            <div className="profile-panel">
-              <span>Calendar</span>
-              <h2>{calendarEvents.length}</h2>
-              <p>Accepted requests and Ungdomsøen bookings.</p>
+    <section className="profile-requests admin-calendar">
+      <div className="profile-section-head">
+        <div><h2>Calendar</h2><p className="workspace-description">{monthEvents.length} event{monthEvents.length === 1 ? '' : 's'} this month</p></div>
+        <button className="btn btn-blue" type="button" onClick={onRefresh} disabled={requestsLoading}>Refresh <Icon name="refresh" size={18} /></button>
+      </div>
+      {requestsLoading && <p className="calendar-loading" role="status">Updating calendar…</p>}
+      {requestsError && <div className="form-error" role="alert">{requestsError}</div>}
+      <div className="admin-calendar-layout">
+        <div className="calendar-main">
+          <section className="admin-calendar-board" aria-label="Accepted request and Ungdomsøen booking calendar">
+            <div className="admin-calendar-head">
+              <h3 aria-live="polite">{formatCalendarMonth(displayedCalendarCursor)}</h3>
+              <div className="calendar-month-actions">
+                <button className="calendar-today" type="button" onClick={() => { setDayCursor(null); onSelectEvent(null); onToday(); }}>Today</button>
+                <button className="admin-calendar-nav" type="button" onClick={() => moveMonth(-1)} aria-label="Previous month"><Icon name="chevL" size={18} /></button>
+                <button className="admin-calendar-nav" type="button" onClick={() => moveMonth(1)} aria-label="Next month"><Icon name="chev" size={18} /></button>
+              </div>
             </div>
-
-            <div className="profile-panel">
-              <span>Ungdomsøen</span>
-              <h2>{youthIslandBookings.length}</h2>
-              <p>YI bookings visible in this calendar.</p>
-            </div>
-
-            <div className="profile-panel accent">
-              <span>Selected</span>
-              <h2>
-                {selectedCalendarEvent
-                  ? selectedCalendarEvent.kind === 'youthIsland'
-                    ? `YI #${selectedYouthIslandBooking?.id || 'New'}`
-                    : `#${selectedCalendarRequest?.id || 'New'}`
-                  : 'None'}
-              </h2>
-              <p>{getEventTitle(selectedCalendarEvent) || 'Choose an event to see the overview.'}</p>
+            <div className="calendar-legend"><span className="catering">Catering</span><span className="youth-island">Ungdomsøen</span></div>
+            <div className="admin-calendar-weekdays" aria-hidden="true">{['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, index) => <span key={index}>{day}</span>)}</div>
+            <div className="admin-calendar-grid">
+              {calendarDays.slice(0, calendarDays[35]?.inMonth ? 42 : 35).map(day => {
+                const events = calendarEventsByDay[day.key] || [];
+                return (
+                  <div className={`admin-calendar-day ${day.inMonth ? '' : 'muted'} ${day.key === selectedDayKey ? 'selected-day' : ''}`} key={day.key}>
+                    <button className={`admin-calendar-date ${day.key === todayKey ? 'today' : ''}`} type="button" aria-label={`${formatCalendarDay(day.date)}, ${events.length} events`} aria-pressed={day.key === selectedDayKey} aria-current={day.key === todayKey ? 'date' : undefined} onClick={() => selectDay(day.key)}>
+                      {day.date.getDate()}
+                      <span className="calendar-day-markers" aria-hidden="true">{events.slice(0, 3).map(event => <i className={event.kind === 'youthIsland' ? 'youth-island' : 'catering'} key={event.key} />)}</span>
+                    </button>
+                    <div className="admin-calendar-events">{events.map(event => (
+                      <button className={`admin-calendar-event ${selectedCalendarEvent?.key === event.key ? 'selected' : ''} ${event.kind === 'youthIsland' ? 'youth-island' : ''}`} type="button" key={event.key} aria-pressed={selectedCalendarEvent?.key === event.key} onClick={() => { selectDay(day.key); onSelectEvent(event.key); }}>
+                        <strong>{getEventTitle(event)}</strong><small>{getEventSubtitle(event)}</small>
+                      </button>
+                    ))}</div>
+                  </div>
+                );
+              })}
             </div>
           </section>
-          <br />
-
-          <div className="profile-section-head">
-            <div>
-              <div className="section-eyebrow">Calendar</div>
-              <h2>Accepted events</h2>
-            </div>
-            <button className="btn btn-blue" type="button" onClick={onRefresh} disabled={requestsLoading}>
-              Refresh <Icon name="arrow" size={18} />
-            </button>
-          </div>
-
-          <CalendarSubscriptions feeds={[
-            ['catering', 'Catering requests'],
-            ['cleaning', 'Cleaning schedule'],
-            ['admin', 'Admin calendar'],
-          ]} />
-
-          {requestsLoading && (
-            <div className="profile-empty">Loading calendar...</div>
-          )}
-
-          {requestsError && (
-            <div className="form-error">{requestsError}</div>
-          )}
-
-          {!requestsLoading && !requestsError && calendarEvents.length === 0 && (
-            <div className="profile-empty">No accepted requests or Ungdomsøen bookings found.</div>
-          )}
-
-          {calendarEvents.length > 0 && (
-            <div className="admin-calendar-layout">
-              <section className="admin-calendar-board" aria-label="Accepted request and Ungdomsøen booking calendar">
-                <div className="admin-calendar-head">
-                  <button className="admin-calendar-nav" type="button" onClick={() => onMoveMonth(-1)} aria-label="Previous month">
-                    <Icon name="chevL" size={18} />
-                  </button>
-                  <h3>{formatCalendarMonth(displayedCalendarCursor)}</h3>
-                  <button className="admin-calendar-nav" type="button" onClick={() => onMoveMonth(1)} aria-label="Next month">
-                    <Icon name="chev" size={18} />
-                  </button>
-                </div>
-
-                <div className="admin-calendar-weekdays" aria-hidden="true">
-                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => (
-                    <span key={day}>{day}</span>
-                  ))}
-                </div>
-
-                <div className="admin-calendar-grid">
-                  {calendarDays.map(day => {
-                    const dayEvents = calendarEventsByDay[day.key] || [];
-
-                    return (
-                      <div className={`admin-calendar-day ${day.inMonth ? '' : 'muted'}`} key={day.key}>
-                        <span className="admin-calendar-date">{day.date.getDate()}</span>
-                        <div className="admin-calendar-events">
-                          {dayEvents.map(event => {
-                            const isSelected = selectedCalendarEvent?.key === event.key;
-                            const isYouthIsland = event.kind === 'youthIsland';
-
-                            return (
-                              <button
-                                className={`admin-calendar-event ${isSelected ? 'selected' : ''} ${isYouthIsland ? 'youth-island' : ''}`}
-                                type="button"
-                                key={event.key}
-                                onClick={() => onSelectEvent(event.key)}
-                              >
-                                <strong>{getEventTitle(event)}</strong>
-                                <small>{getEventSubtitle(event)}</small>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-
-              <article className="admin-request-detail admin-calendar-detail">
+          <section className="calendar-agenda" aria-label="Events for selected day">
+            <div className="calendar-agenda-head"><h3>{formatCalendarDay(selectedDayKey)}</h3><span>{dayEvents.length} event{dayEvents.length === 1 ? '' : 's'}</span></div>
+            {dayEvents.length === 0 && <p className="calendar-agenda-empty">No events planned for this day.</p>}
+            {dayEvents.map(event => (
+              <button className={`calendar-agenda-event ${selectedCalendarEvent?.key === event.key ? 'selected' : ''}`} key={event.key} type="button" aria-pressed={selectedCalendarEvent?.key === event.key} onClick={() => onSelectEvent(event.key)}>
+                <span className={`calendar-agenda-time ${event.kind === 'youthIsland' ? 'youth-island' : ''}`}>{new Intl.DateTimeFormat('en-DK', { hour: '2-digit', minute: '2-digit' }).format(new Date(event.startDate))}</span>
+                <span><strong>{getEventTitle(event)}</strong><small>{getEventSubtitle(event)}</small></span><Icon name="chev" size={16} />
+              </button>
+            ))}
+          </section>
+        </div>
+              <article ref={detail} className={`admin-request-detail admin-calendar-detail ${selectedCalendarEvent ? 'has-selection' : ''}`}>
+                {selectedCalendarEvent && <button className="calendar-close-detail workspace-icon-button" type="button" aria-label="Close event details" onClick={() => onSelectEvent(null)}><Icon name="x" size={18} /></button>}
                 {selectedCalendarRequest ? (
                   <>
                     <div className="admin-detail-head">
@@ -303,7 +271,7 @@ export function CalendarPanel({
                   <div className="profile-empty">Click an event to see the overview.</div>
                 )}
               </article>
-            </div>
-          )}
-        </section>  );
+      </div>
+    </section>
+  );
 }

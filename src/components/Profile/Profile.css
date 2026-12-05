@@ -3,39 +3,6 @@
   padding: 54px 0 80px;
 }
 
-.profile-hero {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 24px;
-  padding: 42px;
-  background: var(--blue);
-  color: var(--ink);
-  border: 2px solid var(--ink);
-  border-radius: 14px;
-}
-
-.profile-hero .section-eyebrow {
-  color: var(--ink);
-  margin-bottom: 14px;
-}
-
-.profile-hero .section-eyebrow::before { background: var(--ink); }
-
-.profile-hero h1 {
-  margin: 0;
-  font-size: clamp(44px, 6vw, 76px);
-  line-height: 0.94;
-  letter-spacing: -0.02em;
-}
-
-.profile-hero p {
-  margin: 14px 0 0;
-  font-size: 15px;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-
 .profile-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -132,31 +99,6 @@
   line-height: 1.45;
 }
 
-.employee-tabs {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 28px;
-  border-bottom: 2px solid var(--ink);
-}
-
-.employee-tab {
-  background: var(--cream);
-  color: var(--ink);
-  border: 2px solid var(--ink);
-  border-bottom: 0;
-  border-radius: 10px 10px 0 0;
-  padding: 12px 18px;
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
-.employee-tab.active {
-  background: var(--pink);
-  color: var(--white);
-}
-
 .employee-feedback {
   margin-top: 18px;
 }
@@ -175,20 +117,6 @@
 
 .cleaning-manager-page {
   overflow-x: hidden;
-}
-
-.employee-page .employee-tabs {
-  max-width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: thin;
-  -webkit-overflow-scrolling: touch;
-}
-
-.employee-page .employee-tab {
-  flex: 0 0 auto;
-  min-height: 44px;
-  white-space: nowrap;
 }
 
 .cleaning-manager-page .profile-panel,
@@ -938,7 +866,6 @@
 
 @media (max-width: 900px) {
   .profile-grid { grid-template-columns: 1fr; }
-  .profile-hero { align-items: flex-start; flex-direction: column; }
   .employee-history-layout,
   .employee-history-grid,
   .account-meta,
@@ -958,34 +885,13 @@
 }
 
 @media (max-width: 560px) {
-  .employee-tabs,
   .profile-section-head { align-items: flex-start; flex-direction: column; }
   .cleaning-manager-page {
     padding-top: 28px;
   }
-  .cleaning-manager-page .profile-hero,
   .cleaning-manager-page .profile-panel {
     border-radius: 10px;
     padding: 22px;
-  }
-  .cleaning-manager-page .profile-hero h1 {
-    font-size: clamp(38px, 13vw, 56px);
-  }
-  .cleaning-manager-page .profile-hero .btn {
-    width: 100%;
-    justify-content: center;
-  }
-  .employee-page .employee-tabs {
-    width: 100%;
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;
-    margin-top: 20px;
-    padding-bottom: 0;
-  }
-  .employee-page .employee-tab {
-    padding: 12px 14px;
-    font-size: 12px;
   }
   .cleaning-manager-page .profile-section-head {
     gap: 12px;
